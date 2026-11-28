@@ -122,6 +122,8 @@ class SearchTab(tk.Frame):
         self.pi_label.pack(anchor="w")
         self.canvas = tk.Canvas(self, width=1240, height=200, bg=ui.PANEL, highlightthickness=0)
         self.canvas.pack(pady=8)
+        self.last_visual = None
+        self.spring = art.SpringAnimator(self.canvas, self._spring_redraw)
         self.player = ui.Player(self, self.make_steps, self.render, self.clear)
         self.player.pack(anchor="w")
         self.s, self.t, self.pi, self.found = "", "", [], []   # текущие данные анимации
@@ -149,8 +151,14 @@ class SearchTab(tk.Frame):
 
     def clear(self):
         """Состояние после «Сброса»: пустой холст."""
+        self.spring.reset()
+        self.last_visual = None
         self.canvas.delete("all")
         self.result.config(text="")
+
+    def _spring_redraw(self):
+        if self.last_visual is not None:
+            self.draw(*self.last_visual)
 
     def make_steps(self):
         """Готовит новую анимацию КМП по текущим строкам."""
@@ -193,6 +201,7 @@ class SearchTab(tk.Frame):
 
     def draw(self, found, start=None, matched=(), bad=None, bad_pattern=None, message=""):
         """Рисует строку S и движущийся поезд-образец T."""
+        self.last_visual = (found, start, matched, bad, bad_pattern, message)
         c, s, t = self.canvas, self.s, self.t
         cell = max(self.CELL, min(40, 1150 // (len(s) + len(t))))
         c.delete("all")
@@ -215,7 +224,8 @@ class SearchTab(tk.Frame):
             if bad_pattern is not None:
                 pattern_fills[bad_pattern] = art.CORAL
             # Locomotive and coaches move horizontally under the text row.
-            art.draw_train(c, self.X0 + start * cell, 113, t, cell,
+            train_x = self.spring.to("train_x", self.X0 + start * cell)
+            art.draw_train(c, train_x, 113, t, cell,
                            matched=range(len(matched)), bad=bad_pattern,
                            found=bool(found))
         c.create_text(20, 182, anchor="w", text=message, fill=art.INK,

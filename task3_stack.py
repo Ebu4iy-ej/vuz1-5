@@ -166,17 +166,17 @@ class BracketsTab(tk.Frame):
             px = x0 + st["i"]*cell + cell/2
             c.create_polygon(px-7, y0+cell+7, px+7, y0+cell+7, px, y0+cell+18,
                              fill=art.CORAL, outline=art.INK, width=2)
-        c.create_text(x0, 30, anchor="w", fill=art.INK, font=("Helvetica", 11, "bold"),
+        c.create_text(x0, 46, anchor="w", fill=art.INK, font=("Helvetica", 11, "bold"),
                       text=st["action"])
         total = len(st["bad"]) + (len(st["stack"]) if st["final"] else 0)
         label = "Удалить всего: " if st["final"] else "Лишних закрывающих пока: "
-        c.create_text(x0, 70, anchor="w", fill=art.INK, font=("Helvetica", 11, "bold"),
+        c.create_text(x0, 78, anchor="w", fill=art.INK, font=("Helvetica", 11, "bold"),
                       text=f"{label}{total}")
         symbols = [s[idx] for idx in st["stack"]]
         art.draw_glass_stack(c, 885, 70, 260, 210, symbols, indices=st["stack"],
                              falling=125 if not st["final"] and st["i"] < len(s) else None,
                              falling_symbol=s[st["i"]] if not st["final"] and st["i"] < len(s) else ")")
-        art.draw_mascot(c, 1060, 305, scale=0.56,
+        art.draw_mascot(c, 810, 294, scale=0.48,
                         speech="Держим баланс!" if not st["final"] else "Стек разобран!",
                         mood="focused" if not st["final"] else "happy",
                         confetti=st["final"])

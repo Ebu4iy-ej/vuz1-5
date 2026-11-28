@@ -9,9 +9,11 @@
     python task2_strings.py --cli shift         — консоль, задача 2 (две строки в stdin)
 """
 import sys
+import math
 import tkinter as tk
 
 import common as ui
+import cartoon as art
 
 
 # =====================================================================
@@ -190,29 +192,34 @@ class SearchTab(tk.Frame):
         self.draw(self.found, start, matched, bad, bad_pattern, message)
 
     def draw(self, found, start=None, matched=(), bad=None, bad_pattern=None, message=""):
-        """Рисует ряд текста, ряд образца и пояснение."""
+        """Рисует строку S и движущийся поезд-образец T."""
         c, s, t = self.canvas, self.s, self.t
-        cell = max(self.CELL, min(40, 1150 // (len(s) + len(t))))  # короткие строки рисуем крупнее
+        cell = max(self.CELL, min(40, 1150 // (len(s) + len(t))))
         c.delete("all")
-        fills = {}                                             # раскраска клеток текста
-        for p in found:                                        # уже найденные вхождения — жёлтые
+        art.stage(c, "КМП: поезд ищет совпадение", "вагоны — символы образца")
+        fills = {}
+        for p in found:
             for q in range(p, p + len(t)):
-                fills[q] = ui.GOLD_DARK
-        for q in matched:                                      # текущая совпавшая часть — зелёная
-            fills[q] = ui.GOOD
-        if bad is not None:                                    # символ-«виновник» — красный
-            fills[bad] = ui.BAD
-        c.create_text(20, 70, text="S", fill=ui.ACCENT, font=ui.FONT_BIG)
-        for q in range(len(s)):                                # номера индексов над клетками
-            c.create_text(self.X0 + q * cell + cell / 2, 50, text=str(q), fill=ui.MUTED, font=("Helvetica", 7))
-        ui.draw_cells(c, s, self.X0, 60, cell, fills)          # ряд клеток текста
-        if start is not None:                                  # ряд образца, сдвинутый на start
-            pattern_fills = {q - start: ui.GOOD for q in matched}
+                fills[q] = art.YELLOW
+        for q in matched:
+            fills[q] = art.MINT
+        if bad is not None:
+            fills[bad] = art.CORAL
+        c.create_text(20, 77, text="S", fill=art.TEAL, font=ui.FONT_BIG)
+        for q in range(len(s)):
+            c.create_text(self.X0 + q * cell + cell / 2, 50, text=str(q),
+                          fill="#758096", font=("Helvetica", 7))
+        ui.draw_cells(c, s, self.X0, 60, cell, fills)
+        if start is not None:
+            pattern_fills = {q - start: art.MINT for q in matched}
             if bad_pattern is not None:
-                pattern_fills[bad_pattern] = ui.BAD
-            c.create_text(20, 130, text="T", fill=ui.PINK, font=ui.FONT_BIG)
-            ui.draw_cells(c, t, self.X0 + start * cell, 120, cell, pattern_fills)
-        c.create_text(20, 175, anchor="w", text=message, fill=ui.TEXT, font=ui.FONT_B)
+                pattern_fills[bad_pattern] = art.CORAL
+            # Locomotive and coaches move horizontally under the text row.
+            art.draw_train(c, self.X0 + start * cell, 113, t, cell,
+                           matched=range(len(matched)), bad=bad_pattern,
+                           found=bool(found))
+        c.create_text(20, 182, anchor="w", text=message, fill=art.INK,
+                      font=("Helvetica", 9, "bold"), width=1190)
 
 
 class ShiftTab(tk.Frame):
@@ -283,21 +290,21 @@ class ShiftTab(tk.Frame):
         self.result.config(text="Ответ: -1  (ни один сдвиг не равен T)", fg=ui.BAD)
 
     def render(self, state):
-        """Рисует целевую строку T и стопку последних сдвигов S."""
+        """Показывает циклический сдвиг как оборот карусели с буквами-пассажирами."""
         k, shifted, ok = state
-        self.history.append((k, shifted, ok))                  # добавляем новую строку
-        c, cell, t = self.canvas, self.CELL, self.t
+        self.history.append((k, shifted, ok))
+        c = self.canvas
         c.delete("all")
-        c.create_text(20, 28, anchor="w", text="Цель T:", fill=ui.PINK, font=ui.FONT_B)
-        ui.draw_cells(c, t, 120, 14, cell, {i: ui.PINK for i in range(len(t))})
-        for row, (shift, text, matched) in enumerate(self.history[-self.ROWS:]):  # последние сдвиги
-            y = 60 + row * (cell + 8)
-            c.create_text(20, y + cell / 2, anchor="w", text=f"сдвиг {shift}", fill=ui.TEXT, font=ui.FONT)
-            fills = {i: ui.GOOD for i in range(len(text)) if text[i] == t[i]}
-            ui.draw_cells(c, text, 120, y, cell, fills)        # зелёные клетки — буквы, совпавшие с T
-            if matched:
-                c.create_text(120 + len(text) * cell + 14, y + cell / 2, anchor="w",
-                              text="✓ совпало с T — минимальный сдвиг!", fill=ui.GOOD, font=ui.FONT_B)
+        art.stage(c, "Циклический сдвиг", "каждый шаг — один оборот карусели")
+        angle = -2 * math.pi * k / max(1, len(self.s))
+        art.draw_carousel(c, self.s, self.t, angle=angle, success=ok)
+        c.create_text(24, 55, anchor="w", text=f"Сдвиг вправо: {k}",
+                      fill=art.INK, font=("Helvetica", 12, "bold"))
+        c.create_text(24, 78, anchor="w", text="Текущий результат: " + shifted,
+                      fill=art.INK, font=("Courier", 11, "bold"))
+        if ok:
+            art.draw_mascot(c, 1090, 330, scale=0.72,
+                            speech="Нашли нужное место!", confetti=True)
 
 
 class StringsWindow(tk.Toplevel):

@@ -253,6 +253,8 @@ class ShiftTab(tk.Frame):
         self.result.pack(anchor="w", pady=(8, 0))
         self.canvas = tk.Canvas(self, width=1240, height=380, bg=ui.PANEL, highlightthickness=0)
         self.canvas.pack(pady=8)
+        self.last_state = None
+        self.spring = art.SpringAnimator(self.canvas, self._spring_redraw)
         self.player = ui.Player(self, self.make_steps, self.render, self.clear)
         self.player.pack(anchor="w")
         self.s, self.t, self.history = "", "", []
@@ -273,8 +275,14 @@ class ShiftTab(tk.Frame):
             self.result.config(text=f"Ответ: {answer}", fg=ui.GOOD)
 
     def clear(self):
+        self.spring.reset()
+        self.last_state = None
         self.canvas.delete("all")
         self.result.config(text="")
+
+    def _spring_redraw(self):
+        if self.last_state is not None:
+            self._draw_state(self.last_state)
 
     def make_steps(self):
         """Генератор кадров: перебираем сдвиги k = 0, 1, 2, ... пока не получится T."""
@@ -300,13 +308,18 @@ class ShiftTab(tk.Frame):
         self.result.config(text="Ответ: -1  (ни один сдвиг не равен T)", fg=ui.BAD)
 
     def render(self, state):
-        """Показывает циклический сдвиг как оборот карусели с буквами-пассажирами."""
+        """Update the carousel target; the spring animator handles the rotation between steps."""
+        self.history.append(state)
+        self.last_state = state
+        self._draw_state(state)
+
+    def _draw_state(self, state):
         k, shifted, ok = state
-        self.history.append((k, shifted, ok))
         c = self.canvas
         c.delete("all")
         art.stage(c, "Циклический сдвиг", "каждый шаг — один оборот карусели")
-        angle = -2 * math.pi * k / max(1, len(self.s))
+        target_angle = -2 * math.pi * k / max(1, len(self.s))
+        angle = self.spring.to("angle", target_angle)
         art.draw_carousel(c, self.s, self.t, angle=angle, success=ok)
         c.create_text(24, 55, anchor="w", text=f"Сдвиг вправо: {k}",
                       fill=art.INK, font=("Helvetica", 12, "bold"))

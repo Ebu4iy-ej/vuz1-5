@@ -147,9 +147,11 @@ class SortPanel:
         self.data, self.generator = [], None             # данные и генератор (заполнит reset)
         self.marks, self.fixed = {}, set()               # текущие пометки и «готовые» индексы
         self.steps, self.finished = 0, True              # счётчик кадров и флаг завершения
+        self.motion = art.SpringAnimator(self.canvas, self.draw)
 
     def reset(self, data):
         """Начинает сортировку заново на копии data."""
+        self.motion.reset()
         self.data = list(data)                           # своя копия, чтобы панели не мешали друг другу
         self.generator = self.algorithm(self.data)       # запускаем генератор
         self.marks, self.fixed = {}, set()               # пометок пока нет
@@ -173,28 +175,36 @@ class SortPanel:
                 self.fixed.add(index)
 
     def draw(self):
-        """Рисует столбики: высота = значение, цвет = состояние."""
+        """Рисует человечков-столбики; перестановки пружинят на новое место."""
         canvas = self.canvas
-        canvas.delete("all")                             # стираем прошлый кадр
+        canvas.delete("all")
+        art.stage(canvas, "Пружинная гонка", "каждый столбик — участник")
         count = len(self.data)
         if count == 0:
             return
-        bar_width = self.W / count                       # ширина одного столбика
-        top = max(self.data)                             # максимальное значение для масштаба
+        bar_width = self.W / count
+        top = max(self.data) or 1
         for index, value in enumerate(self.data):
-            left = index * bar_width                     # левый край столбика
-            height = value / top * (self.H - 20)         # высота пропорциональна значению
-            kind = self.marks.get(index)                 # есть ли пометка у этого индекса
+            target = (index + 0.5) * bar_width
+            center = self.motion.to(value, target)
+            height = max(12, value / top * (self.H - 64))
+            kind = self.marks.get(index)
             if kind:
-                color = MARK_COLORS[kind]                # цвет по виду пометки
+                color = MARK_COLORS[kind]
             elif index in self.fixed:
-                color = ui.GOOD                          # элемент уже на своём месте
+                color = art.MINT
             else:
-                color = ui.ACCENT                        # обычный столбик
-            canvas.create_rectangle(left, self.H - height, left + bar_width - 1, self.H,
-                                    fill=color, outline="")
-        state = "готово ✓" if self.finished else "идёт..."
+                color = art.TEAL
+            # Spring velocity adds a tiny squash-and-stretch hop as a bar changes places.
+            bounce = min(7, abs(self.motion.velocity(value)) * 0.8)
+            tilt = self.motion.velocity(value) / 18
+            art.draw_bar_character(canvas, center - max(4, bar_width*0.39),
+                                   self.H - height - bounce, center + max(4, bar_width*0.39),
+                                   self.H - 30 + bounce, color, label=value, tilt=tilt)
+        state = "финиш! ✨" if self.finished else "гонка идёт"
         self.info.config(text=f"кадров анимации: {self.steps}   {state}")
+        if self.finished:
+            art.draw_confetti(canvas, self.W/2, 48, scale=0.8, count=20, seed=self.steps)
 
 
 class SortingWindow(tk.Toplevel):

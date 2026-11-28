@@ -174,7 +174,8 @@ class BracketsTab(tk.Frame):
                       text=f"{label}{total}")
         symbols = [s[idx] for idx in st["stack"]]
         art.draw_glass_stack(c, 885, 70, 260, 210, symbols, indices=st["stack"],
-                             falling=125 if not st["final"] and st["i"] < len(s) else None)
+                             falling=125 if not st["final"] and st["i"] < len(s) else None,
+                             falling_symbol=s[st["i"]] if not st["final"] and st["i"] < len(s) else ")")
         art.draw_mascot(c, 1060, 305, scale=0.56,
                         speech="Держим баланс!" if not st["final"] else "Стек разобран!",
                         mood="focused" if not st["final"] else "happy",

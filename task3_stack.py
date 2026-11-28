@@ -16,6 +16,7 @@ import sys
 import tkinter as tk
 
 import common as ui
+import cartoon as art
 
 
 # =====================================================================
@@ -141,32 +142,43 @@ class BracketsTab(tk.Frame):
         return bracket_steps(self.text)
 
     def render(self, st):
+        """Скобки становятся героями, а стек — прозрачной стеклянной трубой."""
         c, s = self.canvas, self.text
         c.delete("all")
-        cell = max(10, min(36, (self.W - 60) // max(1, len(s))))  # клетка подстраивается под длину строки
-        x0, y0 = 30, 150
+        art.stage(c, "Скобочный лабиринт", "верные пары светятся мятным")
+        cell = max(10, min(30, 750 // max(1, len(s))))
+        x0, y0 = 34, 138
         fills = {}
-        for j, i in st["pairs"]:                                  # скобки из пар — зелёные
-            fills[j] = fills[i] = ui.GOOD
-        for b in st["bad"]:                                       # лишние «)» — красные
-            fills[b] = ui.BAD
-        for j in st["stack"]:                                     # «(» в стеке: жёлтые, в конце — красные
-            fills[j] = ui.BAD if st["final"] else ui.WARN
+        for j, i in st["pairs"]:
+            fills[j] = fills[i] = art.MINT
+        for b in st["bad"]:
+            fills[b] = art.CORAL
+        for j in st["stack"]:
+            fills[j] = art.YELLOW if not st["final"] else art.CORAL
         ui.draw_cells(c, s, x0, y0, cell, fills)
-        for j, i in st["pairs"]:                                  # арка над каждой парой
-            xj, xi = x0 + j * cell + cell / 2, x0 + i * cell + cell / 2
-            height = min(110, 14 + (i - j) * cell * 0.35)         # чем дальше скобки, тем выше арка
-            c.create_line(xj, y0, (xj + xi) / 2, y0 - height, xi, y0, smooth=True, fill=ui.GOOD, width=2)
-        if not st["final"]:                                       # стрелка на обрабатываемом символе
-            c.create_text(x0 + st["i"] * cell + cell / 2, y0 + cell + 12, text="▲", fill=ui.ACCENT, font=ui.FONT_B)
-        c.create_text(x0, 230, anchor="w", fill=ui.MUTED, font=ui.FONT_B,
-                      text="Стек (индексы «(»; вершина — справа):")
-        ui.draw_cells(c, st["stack"], x0, 245, 34, {k: ui.WARN for k in range(len(st["stack"]))})
+        for j, i in st["pairs"]:
+            xj = x0 + j*cell + cell/2
+            xi = x0 + i*cell + cell/2
+            height = min(90, 12 + (i-j)*cell*0.28)
+            c.create_line(xj, y0, (xj+xi)/2, y0-height, xi, y0,
+                          smooth=True, fill=art.TEAL, width=4, capstyle=tk.ROUND)
+        if not st["final"]:
+            px = x0 + st["i"]*cell + cell/2
+            c.create_polygon(px-7, y0+cell+7, px+7, y0+cell+7, px, y0+cell+18,
+                             fill=art.CORAL, outline=art.INK, width=2)
+        c.create_text(x0, 30, anchor="w", fill=art.INK, font=("Helvetica", 11, "bold"),
+                      text=st["action"])
         total = len(st["bad"]) + (len(st["stack"]) if st["final"] else 0)
-        c.create_text(x0, 20, anchor="w", fill=ui.TEXT, font=ui.FONT_B, text=st["action"])
-        label = "ИТОГО удалить скобок: " if st["final"] else "лишних «)» пока: "
-        c.create_text(x0, 50, anchor="w", fill=ui.GOOD if st["final"] else ui.MUTED, font=ui.FONT_B,
+        label = "Удалить всего: " if st["final"] else "Лишних закрывающих пока: "
+        c.create_text(x0, 70, anchor="w", fill=art.INK, font=("Helvetica", 11, "bold"),
                       text=f"{label}{total}")
+        symbols = [s[idx] for idx in st["stack"]]
+        art.draw_glass_stack(c, 885, 70, 260, 210, symbols, indices=st["stack"],
+                             falling=125 if not st["final"] and st["i"] < len(s) else None)
+        art.draw_mascot(c, 1060, 305, scale=0.56,
+                        speech="Держим баланс!" if not st["final"] else "Стек разобран!",
+                        mood="focused" if not st["final"] else "happy",
+                        confetti=st["final"])
 
 
 class SmallerTab(tk.Frame):
@@ -220,43 +232,47 @@ class SmallerTab(tk.Frame):
         c, a = self.canvas, self.values
         n = len(a)
         c.delete("all")
-        left, base_y, top_y = 50, 230, 60
-        slot = min(80, (self.W - 2 * left) / n)                   # ширина «слота» под один столбик
+        art.stage(c, "Следующий меньший", "столбики ищут соседа справа")
+        left, base_y, top_y = 50, 215, 72
+        slot = min(80, (self.W - 2 * left) / n)
         lo, hi = min(a), max(a)
-        tops = []                                                 # y верхушек столбиков (нужны стрелкам)
+        tops = []
         for idx, value in enumerate(a):
-            height = 14 + (value - lo) / ((hi - lo) or 1) * (base_y - top_y - 40)
-            x = left + idx * slot + slot / 2                      # центр слота
+            height = 18 + (value-lo) / ((hi-lo) or 1) * (base_y-top_y-36)
+            x = left + idx*slot + slot/2
             if idx == st["popped"]:
-                color = ui.BAD                                    # только что снят со стека
+                color = art.CORAL
             elif idx == st["i"]:
-                color = ui.PURPLE                                 # текущий элемент
+                color = art.LAVENDER
             elif idx in st["stack"]:
-                color = ui.WARN                                   # ждёт ответа
+                color = art.YELLOW
             elif st["result"][idx] != -1:
-                color = ui.GOOD                                   # ответ найден
+                color = art.MINT
             else:
-                color = ui.ACCENT                                 # ещё не обработан
-            c.create_rectangle(x - slot * 0.35, base_y - height, x + slot * 0.35, base_y, fill=color, outline="")
-            tops.append(base_y - height)
-            if slot >= 18:                                        # подписи, если хватает места
-                c.create_text(x, base_y - height - 9, text=str(value), fill=ui.TEXT, font=ui.FONT_B)
-            c.create_text(x, base_y + 12, text=str(idx), fill=ui.MUTED, font=ui.FONT)
+                color = art.TEAL
+            art.draw_bar_character(c, x-slot*0.35, base_y-height,
+                                   x+slot*0.35, base_y, color,
+                                   label=value, tilt=0.15 if idx == st["i"] else 0)
+            tops.append(base_y-height)
+            c.create_text(x, base_y+12, text=str(idx), fill=art.INK, font=ui.FONT)
             answer = st["result"][idx]
-            c.create_text(x, base_y + 38, text=str(answer), font=ui.FONT_B,
-                          fill=ui.GOOD if answer != -1 else ui.MUTED)
-        c.create_text(8, base_y + 12, anchor="w", text="idx", fill=ui.MUTED, font=ui.FONT)
-        c.create_text(8, base_y + 38, anchor="w", text="ans", fill=ui.MUTED, font=ui.FONT)
-        for j, r in enumerate(st["result"]):                      # стрелки «j нашёл свой меньший r»
+            c.create_text(x, base_y+38, text=str(answer), font=ui.FONT_B,
+                          fill=art.TEAL if answer != -1 else "#8d94a3")
+        c.create_text(8, base_y+12, anchor="w", text="idx", fill=art.INK, font=ui.FONT)
+        c.create_text(8, base_y+38, anchor="w", text="ans", fill=art.INK, font=ui.FONT)
+        for j, r in enumerate(st["result"]):
             if r != -1:
-                xj, xr = left + j * slot + slot / 2, left + r * slot + slot / 2
-                peak = min(tops[j], tops[r]) - 28
-                c.create_line(xj, tops[j] - 22, (xj + xr) / 2, peak, xr, tops[r] - 22,
-                              smooth=True, fill=ui.GOOD, width=2, arrow=tk.LAST)
-        c.create_text(left, base_y + 70, anchor="w", fill=ui.MUTED, font=ui.FONT_B,
-                      text="Стек (индексы элементов, ждущих меньшего справа; вершина — справа):")
-        ui.draw_cells(c, st["stack"], left, base_y + 85, 34, {k: ui.WARN for k in range(len(st["stack"]))})
-        c.create_text(left, 24, anchor="w", fill=ui.TEXT, font=ui.FONT_B, text=st["text"])
+                xj, xr = left+j*slot+slot/2, left+r*slot+slot/2
+                peak = min(tops[j], tops[r])-28
+                c.create_line(xj, tops[j]-22, (xj+xr)/2, peak, xr, tops[r]-22,
+                              smooth=True, fill=art.TEAL, width=4, arrow=tk.LAST)
+        c.create_text(left, base_y+70, anchor="w", fill=art.INK, font=ui.FONT_B,
+                      text="Стек ожидания (верхушка справа):")
+        ui.draw_cells(c, st["stack"], left, base_y+85, 34,
+                      {k: art.YELLOW for k in range(len(st["stack"]))})
+        c.create_text(left, 45, anchor="w", fill=art.INK, font=("Helvetica", 10, "bold"), text=st["text"])
+        if st["i"] >= n:
+            art.draw_confetti(c, self.W-90, 55, scale=0.9, count=18, seed=n)
 
 
 class StackWindow(tk.Toplevel):

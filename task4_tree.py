@@ -16,6 +16,7 @@ import sys
 import tkinter as tk
 
 import common as ui
+import cartoon as art
 
 
 # =====================================================================
@@ -182,6 +183,8 @@ class TreeWindow(tk.Toplevel):
         self.result.pack(anchor="w", padx=12, pady=6)
         self.canvas = tk.Canvas(self, width=self.W, height=self.H, bg=ui.PANEL, highlightthickness=0)
         self.canvas.pack(padx=12)
+        self.last_draw = None
+        self.spring = art.SpringAnimator(self.canvas, self._spring_redraw)
         self.player = ui.Player(self, self.make_steps, self.render, self.clear)
         self.player.pack(anchor="w", padx=12, pady=8)
         ui.make_label(self, "Анимация показывает вставку чисел по одному: жёлтый — путь поиска, зелёный — новая вершина. "
@@ -189,8 +192,14 @@ class TreeWindow(tk.Toplevel):
         self.keys = []
 
     def clear(self):
+        self.spring.reset()
+        self.last_draw = None
         self.canvas.delete("all")
         self.result.config(text="")
+
+    def _spring_redraw(self):
+        if self.last_draw is not None:
+            self.draw(*self.last_draw)
 
     def make_steps(self):
         """Генератор: после каждой вставки отдаём текущее дерево."""
@@ -235,43 +244,60 @@ class TreeWindow(tk.Toplevel):
         self.draw(root, mode=mode)
 
     def draw(self, root, path=(), new=None, mode=None):
-        """Рисует дерево. mode: None — обычное, "branches" или "balance" — с подсветкой."""
+        """Draw the BST as a cartoon tree whose characters spring into place."""
+        self.last_draw = (root, path, new, mode)
         c = self.canvas
         c.delete("all")
+        art.stage(c, "Дерево решений", "каждая вершина — персонаж")
         if root is None:
             return
         positions = layout(root)
         count = len(positions)
         max_depth = max(d for _, d in positions.values())
-        dx = min(64, (self.W - 60) / max(count - 1, 1))            # шаг по горизонтали
-        dy = min(78, (self.H - 90) / max(max_depth, 1))            # шаг по вертикали
-        radius = max(5, min(18, dx / 2 - 2))                       # радиус кружка
-        offset = (self.W - (count - 1) * dx) / 2                    # сдвиг, чтобы дерево было по центру
-        point = {node: (offset + x * dx, 36 + d * dy) for node, (x, d) in positions.items()}
+        dx = min(66, (self.W - 60) / max(count - 1, 1))
+        dy = min(76, (self.H - 135) / max(max_depth, 1))
+        radius = max(6, min(19, dx / 2 - 2))
+        offset = (self.W - (count - 1) * dx) / 2
+        point = {}
+        for node, (x, depth) in positions.items():
+            px = offset + x * dx
+            target_y = 58 + depth * dy
+            py = self.spring.to(("tree-node", node.key), target_y, seed=14)
+            point[node] = (px, py)
         heights = compute_heights(root) if mode == "balance" else {}
         bad = set(unbalanced_nodes(root, heights)) if mode == "balance" else set()
         on_path = set(path)
-        for node, (x, y) in point.items():                         # сначала рёбра (чтобы кружки легли сверху)
+        for node, (x, y) in point.items():
             for child in (node.left, node.right):
                 if child is not None:
                     cx, cy = point[child]
-                    c.create_line(x, y, cx, cy, fill=ui.MUTED, width=2)
-        for node, (x, y) in point.items():                         # затем вершины
+                    c.create_line(x, y, cx, cy, fill=art.INK, width=4,
+                                  capstyle=tk.ROUND, smooth=True)
+                    c.create_oval((x + cx) / 2 - 3, (y + cy) / 2 - 3,
+                                  (x + cx) / 2 + 3, (y + cy) / 2 + 3,
+                                  fill=art.YELLOW, outline=art.INK, width=1)
+        for node, (x, y) in point.items():
             if node is new:
-                fill = ui.GOOD                                     # только что вставленная
+                fill = art.MINT
             elif node in on_path:
-                fill = ui.WARN                                     # путь поиска
+                fill = art.YELLOW
             elif mode == "branches" and (node.left is None) != (node.right is None):
-                fill = ui.PURPLE                                   # ровно один ребёнок
+                fill = art.LAVENDER
             elif mode == "balance":
-                fill = ui.BAD if node in bad else ui.GOOD          # красные — нарушают баланс
+                fill = art.CORAL if node in bad else art.MINT
             else:
-                fill = ui.ACCENT
-            c.create_oval(x - radius, y - radius, x + radius, y + radius, fill=fill, outline="")
-            if radius >= 9:                                        # подпись, если кружок достаточно большой
-                c.create_text(x, y, text=str(node.key), fill=ui.DARK, font=ui.FONT_B)
-            if mode == "balance" and radius >= 9:                  # высота поддерева под вершиной
-                c.create_text(x, y + radius + 9, text=f"h={heights[node]}", fill=ui.MUTED, font=("Helvetica", 8))
+                fill = art.TEAL
+            art.draw_node(c, x, y, radius, fill, node.key,
+                          mood="focused" if node in on_path else "happy")
+            if mode == "balance" and radius >= 10:
+                c.create_text(x, y + radius + 13, text=f"h={heights[node]}",
+                              fill=art.INK, font=("Helvetica", 8, "bold"))
+        if new is not None:
+            vx, vy = point[new]
+            if abs(self.spring.velocity(("tree-node", new.key))) < 0.6:
+                art.draw_confetti(c, vx, vy - radius - 12, scale=0.55,
+                                  count=10, seed=new.key)
+
 
 
 if __name__ == "__main__":

@@ -121,7 +121,7 @@ def draw_mascot(canvas, x, y, scale=1.0, speech=None, blink=False,
         draw_confetti(canvas, x, y - 28*s, scale=s, count=18, tag=tag)
 
 
-def draw_bar_character(canvas, left, top, right, bottom, fill, label=None, tilt=0.0, index=None):
+def draw_bar_character(canvas, left, top, right, bottom, fill, label=None, tilt=0.0, index=None, blink=False):
     """A bar becomes a tiny person: outlined body, eyes, arms and shoes."""
     width = max(3, right - left)
     height = max(8, bottom - top)
@@ -134,7 +134,7 @@ def draw_bar_character(canvas, left, top, right, bottom, fill, label=None, tilt=
                        fill=fill, outline=INK, width=2)
     if width >= 10 and height >= 24:
         draw_face(canvas, center, top + radius * 0.55, max(3, radius * 0.62),
-                  mood="focused" if tilt else "happy")
+                  mood="focused" if tilt else "happy", blink=blink)
     arm_y = min(bottom - 12, top + max(14, height * 0.48))
     lean = max(-1.0, min(1.0, tilt))
     arm_shift = lean * min(8, width * 0.35)

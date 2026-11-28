@@ -199,8 +199,8 @@ class SortPanel:
             # Spring velocity adds a tiny squash-and-stretch hop as a bar changes places.
             bounce = min(7, abs(self.motion.velocity(value)) * 0.8)
             tilt = self.motion.velocity(value) / 18
-            art.draw_bar_character(canvas, center - max(4, bar_width*0.39),
-                                   self.H - height - bounce, center + max(4, bar_width*0.39),
+            art.draw_bar_character(canvas, center - max(1.5, bar_width*0.42),
+                                   self.H - height - bounce, center + max(1.5, bar_width*0.42),
                                    self.H - 30 + bounce, color, label=value, tilt=tilt)
         state = "финиш! ✨" if self.finished else "гонка идёт"
         self.info.config(text=f"кадров анимации: {self.steps}   {state}")

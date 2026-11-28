@@ -70,9 +70,9 @@ class Launcher(tk.Tk):
             else:
                 self.canvas.coords(bar[0], bar[1], bar[2], bar[1] + bar[3], bar[2] + bar[4])
         self.frame_count += 1
-        phrases = ("Разбираем по шагам!", "Без магии — только алгоритмы!", "Проверим каждое движение!")
+        phrases = ("Вперёд!", "Считаем!", "Поехали!")
         phrase = phrases[(self.frame_count // 110) % len(phrases)]
-        art.draw_mascot(self.canvas, self.W - 54, 138, scale=0.52,
+        art.draw_mascot(self.canvas, self.W - 16, self.H - 32, scale=0.34,
                         speech=phrase, blink=(self.frame_count % 95 < 3),
                         tag="menu-mascot")
         self.after(30, self.animate)

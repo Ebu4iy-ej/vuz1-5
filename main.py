@@ -6,6 +6,7 @@ import random
 import tkinter as tk
 
 import common as ui
+import cartoon as art
 from task1_sorting import SortingWindow       # задание 1: сортировки
 from task2_strings import StringsWindow       # задание 2: строки
 from task3_stack import StackWindow           # задание 3: стек
@@ -31,6 +32,7 @@ class Launcher(tk.Tk):
         self.canvas = tk.Canvas(self, width=self.W, height=self.H, bg=ui.BG, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)                       # холст на всё окно
         self.bars = [self.new_bar(random.uniform(0, self.H)) for _ in range(38)]   # фоновые столбики
+        self.frame_count = 0
         self.windows = []                                                # открытые окна заданий
         self.canvas.create_text(self.W / 2, 62, text="Алгоритмы и структуры данных",
                                 fill=ui.TEXT, font=("Helvetica", 26, "bold"))
@@ -59,15 +61,21 @@ class Launcher(tk.Tk):
         return [shape, x, y, width, height, random.uniform(0.6, 2.2)]
 
     def animate(self):
-        """Сдвигает все столбики вниз; те, что ушли за экран, появляются сверху."""
+        """Мягкое движение фона, мигание талисмана и его короткие реплики."""
         for bar in self.bars:
-            bar[2] += bar[5]                                             # y += скорость
-            if bar[2] > self.H:                                          # вышел за нижний край
+            bar[2] += bar[5]
+            if bar[2] > self.H:
                 self.canvas.delete(bar[0])
-                bar[:] = self.new_bar(-100)                              # новый — выше экрана
+                bar[:] = self.new_bar(-100)
             else:
                 self.canvas.coords(bar[0], bar[1], bar[2], bar[1] + bar[3], bar[2] + bar[4])
-        self.after(30, self.animate)                                     # повторяем через 30 мс
+        self.frame_count += 1
+        phrases = ("Разбираем по шагам!", "Без магии — только алгоритмы!", "Проверим каждое движение!")
+        phrase = phrases[(self.frame_count // 110) % len(phrases)]
+        art.draw_mascot(self.canvas, self.W - 54, 138, scale=0.52,
+                        speech=phrase, blink=(self.frame_count % 95 < 3),
+                        tag="menu-mascot")
+        self.after(30, self.animate)
 
     def open(self, window_class):
         """Открывает окно задания поверх главного."""

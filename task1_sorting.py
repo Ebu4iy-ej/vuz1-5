@@ -201,7 +201,8 @@ class SortPanel:
             tilt = self.motion.velocity(value) / 18
             art.draw_bar_character(canvas, center - max(1.5, bar_width*0.42),
                                    self.H - height - bounce, center + max(1.5, bar_width*0.42),
-                                   self.H - 30 + bounce, color, label=value, tilt=tilt)
+                                   self.H - 30 + bounce, color, label=value, tilt=tilt,
+                                   blink=(self.steps % 83 < 2))
         state = "финиш! ✨" if self.finished else "гонка идёт"
         self.info.config(text=f"кадров анимации: {self.steps}   {state}")
         if self.finished:

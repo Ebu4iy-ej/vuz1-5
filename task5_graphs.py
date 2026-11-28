@@ -18,6 +18,7 @@ import sys
 import tkinter as tk
 
 import common as ui
+import cartoon as art
 from common import INF  # «бесконечность» — расстояние до недостижимой вершины
 
 
@@ -207,15 +208,15 @@ def draw_edges(canvas, positions, edges, tree=(), active=None):
     for (u, v), w in best.items():
         (x1, y1), (x2, y2) = positions[u], positions[v]
         if (u, v) in tree:
-            color, width = ui.GOOD, 5
+            color, width = art.MINT, 6
         elif (u, v) == active:
-            color, width = ui.WARN, 5
+            color, width = art.CORAL, 7
         else:
-            color, width = ui.MUTED, 2
-        canvas.create_line(x1, y1, x2, y2, fill=color, width=width)
+            color, width = "#b8b2a7", 3
+        canvas.create_line(x1, y1, x2, y2, fill=color, width=width, capstyle=tk.ROUND)
         mx, my = (x1 + x2) / 2, (y1 + y2) / 2          # вес — посередине дороги
-        canvas.create_rectangle(mx - 11, my - 8, mx + 11, my + 8, fill=ui.PANEL, outline="")
-        canvas.create_text(mx, my, text=str(w), fill=ui.TEXT, font=("Helvetica", 9))
+        canvas.create_rectangle(mx - 12, my - 9, mx + 12, my + 9, fill=art.WHITE, outline=art.INK, width=1)
+        canvas.create_text(mx, my, text=str(w), fill=art.INK, font=("Helvetica", 9, "bold"))
 
 
 def edge_key(u, v):
@@ -246,6 +247,8 @@ class TrucksTab(tk.Frame):
         self.output.pack()
         self.canvas = tk.Canvas(self, width=self.W, height=self.H, bg=ui.PANEL, highlightthickness=0)
         self.canvas.pack(side="left", anchor="n")
+        self.last_state = None
+        self.spring = art.SpringAnimator(self.canvas, self._spring_redraw)
         self.data = None
         self.load_sample()
 
@@ -297,46 +300,62 @@ class TrucksTab(tk.Frame):
             pass
         self.draw_graph(last)
 
+    def _spring_redraw(self):
+        if self.last_state is not None:
+            self.draw_graph(self.last_state)
+
     def draw_graph(self, state):
-        """Рисует граф: цвет вершины зависит от состояния Дейкстры, над вершиной — расстояние."""
+        """Draw a road map with a bouncing exam truck travelling along Dijkstra's active road."""
+        self.last_state = state
         c = self.canvas
         c.delete("all")
+        art.stage(c, "Экзамен-доставка", "грузовик везёт задания по кратчайшему маршруту")
         n, capital, cities, adj, edges = self.data
         positions = circle_layout(n, self.W, self.H)
         tree, active = set(), None
         if state:
-            for v in range(1, n + 1):                  # рёбра дерева кратчайших путей
+            for v in range(1, n + 1):
                 if state["done"][v] and state["parent"][v]:
                     tree.add(edge_key(v, state["parent"][v]))
             if state["edge"]:
                 active = edge_key(*state["edge"])
         draw_edges(c, positions, edges, tree, active)
-        radius = 22
+        radius = 23
         for v in range(1, n + 1):
             x, y = positions[v]
-            fill = ui.PANEL
+            fill = art.WHITE
             if state:
                 if state["current"] == v:
-                    fill = ui.WARN                     # обрабатывается сейчас
+                    fill = art.YELLOW
                 elif state["done"][v]:
-                    fill = ui.GOOD                     # расстояние окончательно
+                    fill = art.MINT
                 elif state["dist"][v] < INF:
-                    fill = ui.ACCENT                   # расстояние известно, но может улучшиться
-            outline, width = (ui.PINK, 4) if v == capital else (ui.TEXT, 2)   # столица — розовая рамка
-            if v in cities:                            # города — квадраты, деревни — круги
-                c.create_rectangle(x - radius, y - radius, x + radius, y + radius,
-                                   fill=fill, outline=outline, width=width)
-            else:
-                c.create_oval(x - radius, y - radius, x + radius, y + radius,
-                              fill=fill, outline=outline, width=width)
-            c.create_text(x, y, text=str(v), font=ui.FONT_B, fill=ui.TEXT if fill == ui.PANEL else ui.DARK)
-            if state:                                  # расстояние над вершиной
+                    fill = art.SKY
+            if v == capital:
+                c.create_oval(x-radius-6, y-radius-6, x+radius+6, y+radius+6,
+                              outline=art.CORAL, width=4)
+            art.draw_node(c, x, y, radius, fill, v,
+                          square=(v in cities),
+                          mood="focused" if state and state["current"] == v else "happy")
+            if state:
                 d = state["dist"][v]
-                c.create_text(x, y - radius - 12, text="∞" if d == INF else str(d), fill=ui.WARN, font=ui.FONT_B)
-        c.create_text(10, self.H - 30, anchor="w", fill=ui.MUTED, font=ui.FONT,
-                      text="■ город   ● деревня   розовая рамка — столица   число над вершиной — время пути")
-        c.create_text(10, self.H - 12, anchor="w", fill=ui.MUTED, font=ui.FONT,
-                      text="жёлтая дорога — улучшаем сейчас, зелёные — дерево кратчайших путей")
+                label = "∞" if d == INF else str(d)
+                c.create_text(x, y-radius-15, text=label, fill=art.INK,
+                              font=("Helvetica", 9, "bold"))
+        if active:
+            (x1, y1), (x2, y2) = positions[active[0]], positions[active[1]]
+            tx, ty = (x1+x2)/2, (y1+y2)/2
+        else:
+            tx, ty = positions[capital]
+        tx = self.spring.to("truck_x", tx)
+        ty = self.spring.to("truck_y", ty)
+        hop = min(5, abs(self.spring.velocity("truck_x")) * 0.08)
+        art.draw_truck(c, tx, ty-26-hop, scale=0.82)
+        c.create_text(18, self.H-37, anchor="w", fill=art.INK, font=("Helvetica", 9, "bold"),
+                      text="Квадрат — город   Круг — деревня   Коралловое кольцо — столица")
+        c.create_text(18, self.H-18, anchor="w", fill=art.INK, font=("Helvetica", 9, "bold"),
+                      text="Мятные дороги — окончательный маршрут   Коралловая — проверяемая")
+
 
 
 class SchoolTab(tk.Frame):
@@ -437,54 +456,67 @@ class SchoolTab(tk.Frame):
     def draw_graph(self, state, ecc, best):
         c = self.graph
         c.delete("all")
+        art.stage(c, "Школьная сеть", "ищем площадку с кратчайшими расстояниями")
         n, edges = self.data
         positions = circle_layout(n, self.GW, self.GH)
         draw_edges(c, positions, edges)
         for v in range(1, n + 1):
             x, y = positions[v]
-            fill = ui.PANEL
+            fill = art.WHITE
             if state and state["k"] == v and ecc is None:
-                fill = ui.WARN                         # вершина k — текущий «промежуточный пункт»
+                fill = art.YELLOW
             if best == v:
-                fill = ui.GOOD                         # лучшая площадка
-            c.create_oval(x - 20, y - 20, x + 20, y + 20, fill=fill, outline=ui.TEXT, width=2)
-            c.create_text(x, y, text=str(v), font=ui.FONT_B, fill=ui.TEXT if fill == ui.PANEL else ui.DARK)
-            if ecc:                                    # под вершиной — её эксцентриситет
+                fill = art.MINT
+            art.draw_node(c, x, y, 20, fill, v,
+                          mood="focused" if state and state["k"] == v else "happy")
+            if ecc:
                 label = "∞" if ecc[v] == INF else str(ecc[v])
-                c.create_text(x, y + 32, text=f"ecc={label}", fill=ui.WARN, font=("Helvetica", 9, "bold"))
-        c.create_text(10, self.GH - 12, anchor="w", fill=ui.MUTED, font=ui.FONT,
-                      text="жёлтая — вершина k (идём «через неё»), зелёная — ответ")
+                c.create_text(x, y+34, text=f"ecc={label}", fill=art.INK,
+                              font=("Helvetica", 8, "bold"))
+        c.create_text(12, self.GH-14, anchor="w", fill=art.INK,
+                      font=("Helvetica", 8, "bold"),
+                      text="Жёлтая — промежуточная вершина   Мятная — лучшая площадка")
+        if best is not None:
+            x, y = positions[best]
+            art.draw_confetti(c, x, y-28, scale=0.7, count=14, seed=best)
+
 
     def draw_matrix(self, state, ecc, best):
         m = self.matrix
         m.delete("all")
+        art.stage(m, "Матрица расстояний", f"k = {state['k']}")
         n, dist = self.data[0], state["dist"]
-        size = min(38, (self.MW - 40) // (n + 2))      # +1 заголовок, +1 столбец ecc
-        x0, y0 = 20, 50
-        m.create_text(20, 22, anchor="w", fill=ui.TEXT, font=ui.FONT_B,
-                      text="Исходная матрица" if state["k"] == 0 else f"Матрица после k = {state['k']}")
-        for i in range(1, n + 1):                      # заголовки строк и столбцов
-            m.create_text(x0 + i * size + size / 2, y0 + size / 2, text=str(i), fill=ui.ACCENT, font=ui.FONT_B)
-            m.create_text(x0 + size / 2, y0 + i * size + size / 2, text=str(i), fill=ui.ACCENT, font=ui.FONT_B)
+        size = min(38, (self.MW - 40) // (n + 2))
+        x0, y0 = 20, 60
+        m.create_text(20, 37, anchor="w", fill=art.INK, font=("Helvetica", 9, "bold"),
+                      text="Исходная матрица" if state["k"] == 0 else f"После шага k = {state['k']}")
+        for i in range(1, n + 1):
+            m.create_text(x0+i*size+size/2, y0+size/2, text=str(i), fill=art.INK, font=ui.FONT_B)
+            m.create_text(x0+size/2, y0+i*size+size/2, text=str(i), fill=art.INK, font=ui.FONT_B)
         for i in range(1, n + 1):
             for j in range(1, n + 1):
                 value = dist[i][j]
-                fill = ui.WARN if (i, j) in state["changed"] else ui.PANEL   # жёлтые — улучшились на этом шаге
-                if best == i:
-                    fill = ui.GOOD if (i, j) not in state["changed"] else fill
-                left, top = x0 + j * size, y0 + i * size
-                m.create_rectangle(left, top, left + size, top + size, fill=fill, outline=ui.MUTED)
-                m.create_text(left + size / 2, top + size / 2, text="∞" if value == INF else str(value),
-                              fill=ui.TEXT if fill == ui.PANEL else ui.DARK, font=("Courier", max(7, size // 3), "bold"))
-        if ecc:                                        # справа — столбец «максимум по строке»
-            left = x0 + (n + 1) * size
-            m.create_text(left + size / 2, y0 + size / 2, text="max", fill=ui.WARN, font=ui.FONT_B)
-            for i in range(1, n + 1):
-                top = y0 + i * size
-                m.create_rectangle(left, top, left + size, top + size, outline=ui.MUTED,
-                                   fill=ui.GOOD if i == best else ui.PANEL)
-                m.create_text(left + size / 2, top + size / 2, text="∞" if ecc[i] == INF else str(ecc[i]),
-                              fill=ui.DARK if i == best else ui.WARN, font=ui.FONT_B)
+                fill = art.YELLOW if (i, j) in state["changed"] else art.WHITE
+                if best == i and (i, j) not in state["changed"]:
+                    fill = art.MINT
+                left, top = x0+j*size, y0+i*size
+                m.create_rectangle(left, top, left+size, top+size,
+                                   fill=fill, outline=art.INK, width=1)
+                m.create_text(left+size/2, top+size/2,
+                              text="∞" if value == INF else str(value),
+                              fill=art.INK, font=("Courier", max(7, size//3), "bold"))
+        if ecc:
+            left = x0+(n+1)*size
+            m.create_text(left+size/2, y0+size/2, text="max", fill=art.INK, font=ui.FONT_B)
+            for i in range(1, n+1):
+                top = y0+i*size
+                m.create_rectangle(left, top, left+size, top+size,
+                                   outline=art.INK, width=1,
+                                   fill=art.MINT if i == best else art.WHITE)
+                m.create_text(left+size/2, top+size/2,
+                              text="∞" if ecc[i] == INF else str(ecc[i]),
+                              fill=art.INK, font=ui.FONT_B)
+
 
 
 class GraphsWindow(tk.Toplevel):

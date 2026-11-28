@@ -221,7 +221,7 @@ def draw_carousel(canvas, letters, target, angle=0.0, success=False):
         draw_confetti(canvas, cx, cy - radius - 18, count=22, seed=13)
 
 
-def draw_glass_stack(canvas, x, y, width, height, symbols, indices=None, falling=None):
+def draw_glass_stack(canvas, x, y, width, height, symbols, indices=None, falling=None, falling_symbol=")")
     """A transparent tube with bracket pieces stacked from bottom to top."""
     canvas.create_rectangle(x + 12, y + 12, x + width - 12, y + height - 12,
                             fill=GLASS, outline="#73aeba", width=4)
@@ -246,7 +246,7 @@ def draw_glass_stack(canvas, x, y, width, height, symbols, indices=None, falling
         yy = max(y + 28, min(y + height - 44, falling))
         canvas.create_oval(x + width/2 - 13, yy - 13, x + width/2 + 13, yy + 13,
                            fill=CORAL, outline=INK, width=3)
-        canvas.create_text(x + width/2, yy, text=")", fill=INK,
+        canvas.create_text(x + width/2, yy, text=falling_symbol, fill=INK,
                            font=("Courier", 13, "bold"))
 
 

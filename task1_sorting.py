@@ -14,6 +14,7 @@ import sys               # чтение stdin и аргументов коман
 import tkinter as tk     # окно и рисование
 
 import common as ui     # общая тема оформления
+import cartoon as art
 
 
 # =====================================================================

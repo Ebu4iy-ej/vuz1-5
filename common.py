@@ -5,18 +5,20 @@ common.py — общие элементы для всех пяти задани�
 import tkinter as tk  # tkinter — стандартная библиотека Python для окон (ставить ничего не нужно)
 
 # ---------- Цветовая тема (тёмная) ----------
-BG = "#0f172a"       # фон окон
-PANEL = "#1e293b"    # «панели»: клетки, холсты, поля ввода
-TEXT = "#e2e8f0"     # основной цвет текста
-MUTED = "#64748b"    # приглушённый серый: линии и подписи
-ACCENT = "#38bdf8"   # голубой акцент
-GOOD = "#22c55e"     # зелёный: «верно / на месте»
-BAD = "#ef4444"      # красный: «ошибка / удалить»
-WARN = "#f59e0b"     # жёлтый: «обрабатывается сейчас»
-PURPLE = "#a78bfa"   # фиолетовый: особая отметка
-PINK = "#f472b6"     # розовый: рамка столицы
-GOLD_DARK = "#78530f"  # тёмно-жёлтый: «уже найдено»
-DARK = "#0b1220"     # почти чёрный: текст на ярких заливках
+BG = "#111a2b"       # глубокий сине-графитовый фон приложения
+PANEL = "#25334b"    # тёмные панели и поля ввода
+TEXT = "#f5f2e9"     # тёплый светлый текст
+MUTED = "#9aa8bd"    # приглушённые подписи
+ACCENT = "#57c7c1"   # бирюзовый акцент
+GOOD = "#9bd9b7"     # мятный: готово / верно
+BAD = "#fa806f"      # коралловый: ошибка / конфликт
+WARN = "#f4c767"     # тёплый жёлтый: активный шаг
+PURPLE = "#b5a2ef"   # лавандовый: особая отметка
+PINK = "#f39acb"     # розовый акцент
+GOLD_DARK = "#f7e3a8"  # мягкий золотистый фон
+DARK = "#26334b"     # тёмные чернила для текста на светлых заливках
+PAPER = "#fff8ec"    # фон сцен визуализации
+INK = "#26334b"      # толстые мультяшные контуры
 
 # ---------- Шрифты ----------
 FONT = ("Helvetica", 10)            # обычный шрифт
@@ -36,10 +38,11 @@ def setup_window(window, title, width, height):
 
 
 def make_button(parent, text, command, color=ACCENT):
-    """Плоская цветная кнопка."""
+    """Кнопка в стиле компактной мультяшной панели управления."""
     return tk.Button(parent, text=text, command=command, bg=color, fg=DARK,
-                     activebackground=TEXT, relief="flat", padx=12, pady=4,
-                     font=FONT_B, cursor="hand2")
+                     activebackground=TEXT, activeforeground=DARK,
+                     relief="flat", borderwidth=0, highlightthickness=0,
+                     padx=14, pady=7, font=FONT_B, cursor="hand2")
 
 
 def make_label(parent, text="", color=TEXT, font=FONT, **options):
@@ -75,21 +78,16 @@ def get_text(box):
 
 
 def draw_cells(canvas, items, x, y, size, fills=None):
-    """
-    Рисует ряд квадратных клеток с подписями.
-    items — что писать в клетках, (x, y) — левый верхний угол, size — сторона клетки,
-    fills — словарь {индекс клетки: цвет заливки}.
-    """
-    fills = fills or {}                              # если заливок нет — пустой словарь
-    font = ("Courier", max(6, int(size * 0.45)), "bold")  # шрифт подгоняем под размер клетки
-    for index, item in enumerate(items):             # идём по всем клеткам
-        left = x + index * size                      # левая граница клетки
-        fill = fills.get(index, PANEL)               # цвет клетки (по умолчанию — панельный)
-        canvas.create_rectangle(left, y, left + size, y + size, fill=fill, outline=MUTED)
-        on_bright = fill not in (PANEL, GOLD_DARK)   # на ярком фоне текст делаем тёмным
+    """Рисует ряд контрастных карточек с толстыми чернильными контурами."""
+    fills = fills or {}
+    font = ("Courier", max(6, int(size * 0.45)), "bold")
+    for index, item in enumerate(items):
+        left = x + index * size
+        fill = fills.get(index, "#fffdf8")
+        canvas.create_rectangle(left, y, left + size, y + size,
+                                fill=fill, outline=INK, width=2)
         canvas.create_text(left + size / 2, y + size / 2, text=str(item),
-                           fill=DARK if on_bright else TEXT, font=font)
-
+                           fill=TEXT if fill == PANEL else DARK, font=font)
 
 class Tabs(tk.Frame):
     """Простые вкладки: ряд кнопок сверху и по одной «странице» под ними."""
@@ -104,7 +102,7 @@ class Tabs(tk.Frame):
         self.buttons = {}                                     # название -> кнопка
         for name in names:                                    # для каждой вкладки
             self.pages[name] = tk.Frame(body, bg=BG)          # создаём страницу
-            button = tk.Button(bar, text=name, relief="flat", font=FONT_B, padx=14, pady=6,
+            button = tk.Button(bar, text=name, relief="flat", borderwidth=0, font=FONT_B, padx=14, pady=7,
                                command=lambda n=name: self.show(n))  # n=name фиксирует значение
             button.pack(side="left", padx=(0, 4))
             self.buttons[name] = button
